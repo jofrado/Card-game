@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card Template</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool for a game designer, quiet workshop around one bold object
+   IDEA a printer's proof bench: the card sits large, the form is the work order beside it
+   PICTURE the live card itself, drawn on canvas at print resolution
+   COLOUR ink-dark table #16130f at night, warm paper #f3efe6 by day; frame colour follows the card's domain
+   TYPE Cinzel for card lettering and title + Crimson Pro for rules text; system sans for controls
+   LAYOUT laptop: card left (sticky), form right; phone: title, card, form */
+:root{color-scheme:light dark;--bg:light-dark(#f3efe6,#16130f);--ink:light-dark(#1d1914,#ece5d6);--panel:light-dark(#fffdf8,#221d17);--edge:light-dark(#d8cfbd,#3a3229);--muted:light-dark(#6b6154,#a99d8a);--accent:light-dark(#8a3b12,#e8a25c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:24px max(4vw,16px) 48px}
+h1{font:700 clamp(30px,4vw,44px)/1.05 Cinzel,Georgia,serif;letter-spacing:-.01em;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 22px;font-size:15px}
+.grid{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.stage{position:sticky;top:16px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:750/1050;border-radius:18px;box-shadow:0 18px 40px -18px rgba(0,0,0,.55)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button,.filebtn{font:600 15px system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--edge);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button.primary{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#1a120a)}
+button:hover,.filebtn:hover{filter:brightness(1.06)}
+button:focus-visible,.filebtn:focus-within,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+form{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:clamp(16px,2.5vw,26px);display:grid;gap:16px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px}
+label{display:grid;gap:5px;font-size:14px;font-weight:600}
+input[type=text],input[type=number],select,textarea{font:16px system-ui,sans-serif;width:100%;min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid var(--edge);background:var(--bg);color:var(--ink)}
+textarea{min-height:120px;resize:vertical;line-height:1.45}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:32px}
+.check{display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--accent)}
+.hint{font-size:13px;color:var(--muted);font-weight:400}
+fieldset{border:1px solid var(--edge);border-radius:10px;padding:12px 14px 6px;margin:0;display:grid;gap:8px}
+legend{font-size:14px;font-weight:700;padding:0 6px}
+.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+.sample{font-size:13px;color:var(--muted);margin:8px 0 0}
+#out{display:none;margin-top:14px;padding:14px;border:1px solid var(--edge);border-radius:12px;background:var(--panel)}
+#out img{width:100%;border-radius:12px;display:block;margin-top:8px}
+#msg{font-size:14px;color:var(--muted);min-height:20px;margin:8px 0 0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.stage{position:static;max-width:420px;margin:0 auto;width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Card Template</h1>
+<p class="sub">Fill in a card, add art, and export a print-ready PNG (750 × 1050 px, poker-card ratio).</p>
+<div class="grid">
+  <div class="stage">
+    <canvas id="card" width="750" height="1050" aria-label="Card preview"></canvas>
+    <div class="actions">
+      <button class="primary" type="button" id="exportBtn">Export PNG</button>
+      <button type="button" id="blankBtn">Blank card</button>
+    </div>
+    <p id="msg" role="status"></p>
+    <div id="out"><strong>Your card</strong><span class="hint"> Press and hold (or right-click) the image to save it.</span><img id="outImg" alt="Exported card"></div>
+    <p class="sample">The card shown at start is an example, not from the card list.</p>
+  </div>
+  <form id="f" autocomplete="off">
+    <div class="row">
+      <label>Name<input type="text" id="name" maxlength="40"></label>
+      <label>Mana cost<input type="number" id="cost" min="0" max="20" inputmode="numeric"></label>
+    </div>
+    <div class="row">
+      <label>Card type<select id="type"><option>Minion</option><option>Instant</option><option>Spell</option><option>Equipment</option></select></label>
+      <label>Role<select id="role"><option value="">None</option><option>Tank</option><option>DPS</option><option>Support</option></select></label>
+      <label>Domain<select id="domain"><option value="">Neutral</option><option>Holy</option><option>Nature</option><option>Arcane</option><option>Corruption</option><option>Body</option></select></label>
+      <label>Tribe<input type="text" id="tribe" maxlength="24"></label>
+    </div>
+    <label>Card text <span class="hint">Wrap keywords in **double stars** to make them bold. New line = new paragraph.</span><textarea id="text"></textarea></label>
+    <div class="row">
+      <label>Attack<input type="number" id="atk" min="0" max="99" inputmode="numeric"></label>
+      <label>Health<input type="number" id="hp" min="0" max="99" inputmode="numeric"></label>
+      <label class="check"><input type="checkbox" id="stats"> Show stats</label>
+      <label class="check"><input type="checkbox" id="legend"> Legendary</label>
+    </div>
+    <fieldset>
+      <legend>Art</legend>
+      <div class="actions" style="margin:0"><label class="filebtn">Import image<input type="file" id="file" accept="image/*"></label><button type="button" id="clearArt">Remove art</button></div>
+      <div class="row">
+        <label>Zoom<input type="range" id="zoom" min="1" max="3" step="0.01"></label>
+        <label>Move left / right<input type="range" id="px" min="-1" max="1" step="0.01"></label>
+        <label>Move up / down<input type="range" id="py" min="-1" max="1" step="0.01"></label>
+      </div>
+    </fieldset>
+  </form>
+</div>
+</div>
+<script>
+{
+const cv=document.getElementById('card'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const FIELDS=['name','cost','type','role','domain','tribe','text','atk','hp','stats','legend','zoom','px','py'];
+const DOMAIN={'':['#9aa0a8','#4b5058'],Holy:['#f2cf6b','#9b6f12'],Nature:['#7cc46a','#245c24'],Arcane:['#6fa6f2','#1c3f86'],Corruption:['#a679d9','#3d1f66'],Body:['#e07a5c','#7a2614']};
+const EXAMPLE={name:'Grave Sentinel',cost:3,type:'Minion',role:'Tank',domain:'Corruption',tribe:'Undead',text:'**Lifesteal**\nWhen this dies, gain 1 corpse.',atk:3,hp:3,stats:true,legend:false,zoom:1,px:0,py:0};
+const BLANK={name:'',cost:0,type:'Minion',role:'',domain:'',tribe:'',text:'',atk:0,hp:0,stats:true,legend:false,zoom:1,px:0,py:0};
+let art=null;
+const get=()=>{const o={};for(const k of FIELDS){const el=$(k);o[k]=el.type==='checkbox'?el.checked:(el.type==='number'||el.type==='range')?Number(el.value):el.value}return o};
+const set=o=>{for(const k of FIELDS){const el=$(k);if(el.type==='checkbox')el.checked=!!o[k];else el.value=o[k]}};
+const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r)};
+const fitFont=(txt,weight,max,min,family,width)=>{let s=max;do{ctx.font=`${weight} ${s}px ${family}`;if(ctx.measureText(txt).width<=width)break;s-=1}while(s>min);return s};
+
+function parchment(x,y,w,h,r,tone){const g=ctx.createLinearGradient(0,y,0,y+h);g.addColorStop(0,tone[0]);g.addColorStop(1,tone[1]);rr(x,y,w,h,r);ctx.fillStyle=g;ctx.fill();ctx.lineWidth=4;ctx.strokeStyle='#2a1f14';ctx.stroke();rr(x+5,y+5,w-10,h-10,Math.max(r-4,2));ctx.lineWidth=1.5;ctx.strokeStyle='rgba(90,64,30,.35)';ctx.stroke()}
+
+function drawArt(x,y,w,h,c){ctx.save();rr(x,y,w,h,10);ctx.clip();
+  if(art){const s=Math.max(w/art.width,h/art.height)*c.zoom,iw=art.width*s,ih=art.height*s;const ox=(iw-w)/2,oy=(ih-h)/2;ctx.drawImage(art,x-ox-c.px*ox,y-oy-c.py*oy,iw,ih)}
+  else{const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#3b342c');g.addColorStop(1,'#1c1814');ctx.fillStyle=g;ctx.fillRect(x,y,w,h);ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=14;for(let i=-h;i<w;i+=48){ctx.beginPath();ctx.moveTo(x+i,y+h);ctx.lineTo(x+i+h,y);ctx.stroke()}ctx.fillStyle='rgba(236,229,214,.55)';ctx.font='600 30px Cinzel, serif';ctx.textAlign='center';ctx.fillText('Import art',x+w/2,y+h/2+10)}
+  ctx.restore();rr(x,y,w,h,10);ctx.lineWidth=7;ctx.strokeStyle='#1c150e';ctx.stroke();rr(x+6,y+6,w-12,h-12,6);ctx.lineWidth=1.5;ctx.strokeStyle='rgba(255,240,210,.35)';ctx.stroke()}
+
+function rulesText(txt,x,y,w,h){
+  const paras=txt.split('\n').map(p=>{const out=[];p.split('**').forEach((seg,i)=>seg.split(/(\s+)/).forEach(t=>{if(t&&!/^\s+$/.test(t))out.push({t,b:i%2===1})}));return out}).filter(p=>p.length);
+  if(!paras.length)return;
+  let size=36,lines;
+  const layout=s=>{const L=[];const sp=s*0.28;for(const p of paras){let line=[],lw=0;for(const wd of p){ctx.font=`${wd.b?700:500} ${s}px "Crimson Pro", Georgia, serif`;const ww=ctx.measureText(wd.t).width;if(line.length&&lw+sp+ww>w){L.push({line,lw});line=[];lw=0}lw+=(line.length?sp:0)+ww;line.push({...wd,ww})}L.push({line,lw})}return L};
+  for(;size>=18;size-=1){lines=layout(size);if(lines.length*size*1.2<=h)break}
+  const lh=size*1.2,sp=size*0.28;let cy=y+(h-lines.length*lh)/2+size*0.9;
+  ctx.fillStyle='#22180e';ctx.textAlign='left';
+  for(const {line,lw} of lines){let cx=x+(w-lw)/2;for(const wd of line){ctx.font=`${wd.b?700:500} ${size}px "Crimson Pro", Georgia, serif`;ctx.fillText(wd.t,cx,cy);cx+=wd.ww+sp}cy+=lh}
+}
+
+function badgeNum(n,x,y,size){ctx.font=`800 ${size}px Cinzel, serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=8;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.strokeText(String(n),x,y+3);ctx.fillStyle='#fff';ctx.fillText(String(n),x,y+3);ctx.textBaseline='alphabetic'}
+function gem(x,y,r,c0,c1){const g=ctx.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);g.addColorStop(0,c0);g.addColorStop(1,c1);ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ctx.lineWidth=7;ctx.strokeStyle='#1c150e';ctx.stroke();ctx.beginPath();ctx.arc(x,y,r-7,0,Math.PI*2);ctx.lineWidth=2.5;ctx.strokeStyle='rgba(255,236,190,.7)';ctx.stroke()}
+function shield(x,y,r,c0,c1){ctx.beginPath();ctx.moveTo(x,y-r);ctx.quadraticCurveTo(x+r*.95,y-r*.95,x+r*.95,y-r*.55);ctx.quadraticCurveTo(x+r*.95,y+r*.45,x,y+r*1.05);ctx.quadraticCurveTo(x-r*.95,y+r*.45,x-r*.95,y-r*.55);ctx.quadraticCurveTo(x-r*.95,y-r*.95,x,y-r);ctx.closePath();const g=ctx.createLinearGradient(x,y-r,x,y+r);g.addColorStop(0,c0);g.addColorStop(1,c1);ctx.fillStyle=g;ctx.fill();ctx.lineWidth=7;ctx.strokeStyle='#1c150e';ctx.stroke()}
+
+function draw(){
+  const c=get(),W=750,H=1050,dc=DOMAIN[c.domain]||DOMAIN[''];
+  ctx.clearRect(0,0,W,H);
+  rr(0,0,W,H,38);ctx.fillStyle='#14100c';ctx.fill();
+  const fg=ctx.createLinearGradient(0,0,W,H);fg.addColorStop(0,dc[0]);fg.addColorStop(1,dc[1]);rr(16,16,W-32,H-32,30);ctx.fillStyle=fg;ctx.fill();
+  ctx.save();rr(16,16,W-32,H-32,30);ctx.clip();ctx.strokeStyle='rgba(0,0,0,.07)';ctx.lineWidth=3;for(let i=-H;i<W;i+=18){ctx.beginPath();ctx.moveTo(i,H);ctx.lineTo(i+H,0);ctx.stroke()}ctx.restore();
+  if(c.legend){rr(16,16,W-32,H-32,30);ctx.lineWidth=10;ctx.strokeStyle='#e9c25a';ctx.stroke();rr(28,28,W-56,H-56,22);ctx.lineWidth=2;ctx.strokeStyle='#fff1c2';ctx.stroke()}
+  parchment(120,46,586,86,18,['#f6ecd2','#dfcda4']);
+  ctx.fillStyle='#1f160c';ctx.textAlign='center';const nm=c.name||'Card name';const ns=fitFont(nm,700,46,22,'Cinzel, serif',500);ctx.font=`700 ${ns}px Cinzel, serif`;ctx.fillStyle=c.name?'#1f160c':'rgba(31,22,12,.4)';ctx.fillText(nm,423,89+ns*.35);
+  drawArt(52,152,646,424,c);
+  parchment(66,592,618,60,14,['#e9dbb8','#cfba8c']);
+  const parts=[c.role,c.domain||'Neutral',c.tribe.trim()].filter(Boolean);
+  ctx.fillStyle='#22180e';ctx.textAlign='left';const tl=parts.join('  ·  ');const ts=fitFont(tl,700,26,16,'Cinzel, serif',430);ctx.font=`700 ${ts}px Cinzel, serif`;ctx.fillText(tl,90,631);
+  ctx.textAlign='right';ctx.font='italic 500 26px "Crimson Pro", Georgia, serif';ctx.fillStyle='#5a4428';ctx.fillText(c.type,660,631);
+  parchment(66,668,618,306,16,['#f8f0dc','#eadcb9']);
+  rulesText(c.text,104,690,542,c.stats?222:262);
+  if(c.legend){ctx.save();ctx.translate(423,44);ctx.rotate(Math.PI/4);ctx.fillStyle='#e9c25a';ctx.fillRect(-15,-15,30,30);ctx.lineWidth=4;ctx.strokeStyle='#1c150e';ctx.strokeRect(-15,-15,30,30);ctx.restore()}
+  gem(96,96,66,'#8fd0ff','#123b8f');badgeNum(c.cost,96,96,c.cost>9?58:70);
+  if(c.stats){gem(98,970,60,'#ffd86b','#a8560d');badgeNum(c.atk,98,970,c.atk>9?50:62);shield(652,966,62,'#ff7a6b','#7d1010');badgeNum(c.hp,652,966,c.hp>9?50:62)}
+}
+const save=()=>{try{localStorage.setItem('cardTemplateDraft',JSON.stringify(get()))}catch(e){}};
+const update=()=>{draw();save()};
+$('f').addEventListener('input',update);
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('type').addEventListener('change',()=>{$('stats').checked=['Minion','Equipment'].includes($('type').value);update()});
+$('file').addEventListener('change',e=>{const fl=e.target.files[0];if(!fl)return;const url=URL.createObjectURL(fl);const im=new Image();im.onload=()=>{art=im;$('zoom').value=1;$('px').value=0;$('py').value=0;draw();$('msg').textContent='Art imported. Use zoom and move to frame it.'};im.onerror=()=>{$('msg').textContent='That file could not be read as an image.'};im.src=url;e.target.value=''});
+$('clearArt').addEventListener('click',()=>{art=null;draw()});
+$('blankBtn').addEventListener('click',()=>{set(BLANK);art=null;$('out').style.display='none';update();$('msg').textContent='Blank card ready.'});
+let dl=null;
+const fname=()=>((get().name||'card').trim().replace(/[^\w\- ]+/g,'').replace(/\s+/g,'-')||'card')+'.png';
+$('exportBtn').addEventListener('click',()=>{cv.toBlob(async blob=>{
+  if(!blob){$('msg').textContent='Export failed.';return}
+  if(dl){try{await dl.save({filename:fname(),data:blob});$('msg').textContent='Saved '+fname()+'.';return}catch(err){if(err&&err.code==='declined'){$('msg').textContent='Save cancelled.';return}}}
+  $('outImg').src=URL.createObjectURL(blob);$('out').style.display='block';$('msg').textContent='';
+},'image/png')});
+let start=EXAMPLE;try{const s=JSON.parse(localStorage.getItem('cardTemplateDraft')||'null');if(s&&typeof s==='object')start={...BLANK,...s}}catch(e){}
+set(start);draw();
+if(document.fonts){document.fonts.load('700 40px Cinzel');document.fonts.load('500 30px "Crimson Pro"');document.fonts.load('700 30px "Crimson Pro"');document.fonts.ready.then(draw)}
+if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{})}
+}
+</script>
+</body>
+</html>
